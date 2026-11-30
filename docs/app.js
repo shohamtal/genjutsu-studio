@@ -109,6 +109,7 @@ async function prefillFromFeed() {
     showVideo(post.source, () => { state.video = { url: post.source }; });
     const n = $("recreate-note"); if (n) n.hidden = false;
     renderThumbs(); refresh();
+    track("recreate-landed");
     return true;
   } catch { return false; }
 }
@@ -206,6 +207,7 @@ on("signout-btn", "click", async () => {
   else await sb.auth.signOut();
 });
 function openSignin() {
+  trackOnce("signin-open");
   $("signin-step1").hidden = false; $("signin-step2").hidden = true; $("signin-err").textContent = "";
   $("signin-modal").showModal(); $("email").focus();
 }
@@ -219,7 +221,8 @@ on("verify-code", "click", async () => {
   try {
     const { error } = await sb.auth.verifyOtp({ email: $("sent-to").textContent, token, type: "email" });
     if (error) throw error;
-  } catch (e) { $("signin-err").textContent = /expired|invalid/i.test(e.message) ? "That code is wrong or expired." : e.message; }
+    track("signin-ok");
+  } catch (e) { track("signin-error"); $("signin-err").textContent = /expired|invalid/i.test(e.message) ? "That code is wrong or expired." : e.message; }
   finally { $("verify-code").disabled = false; }
 });
 on("otp", "keydown", (e) => { if (e.key === "Enter") $("verify-code").click(); });
@@ -263,6 +266,7 @@ function setVideo(file) {
   if (!file || T) return;
   state.started = false;
   if (file.type !== "video/mp4") return toast("Please use an MP4 video.");
+  trackOnce("video-added");
   showVideo(URL.createObjectURL(file), () => { state.video = file; });
 }
 function clearVideo() {
@@ -328,6 +332,7 @@ function addImages(files, slot) {
       state.images.push(f);
     }
   }
+  if (photos().length) trackOnce("photos-added");
   state.started = false; renderThumbs(); refresh();
 }
 let pickSlot;
@@ -408,12 +413,18 @@ if (HAS_STUDIO) {
   document.querySelectorAll("#model-seg button").forEach((b) => (b.onclick = () => { selectModel(b.dataset.model); refresh(); }));
 }
 
+// Before a video is added there's no exact price yet, so show where it starts (Budget mode, 10 s at 480p).
+function priceHint() {
+  if (T) return "Loading price…"; // trend pages have their scene; the price shows once its length is known
+  const from = (10 * C.LIGHT_CREDITS_PER_SEC["480p"] + C.FEE_CREDITS) / 100;
+  return `From <b>$${from.toFixed(2)}</b> <span>(10 s, Budget, 480p). Add a video for the exact price.</span>`;
+}
 function refresh() {
   if (!HAS_STUDIO) return;
   if (!T) syncModelUI(); // the video's length decides whether Light is available
   const cost = estimate();
   const rate = rateFor(state.res);
-  $("cost").innerHTML = cost ? `≈ <b>${cost.toLocaleString()} credits</b> <span>($${(cost / 100).toFixed(2)})</span>` : "Add a video to see the price";
+  $("cost").innerHTML = cost ? `≈ <b>${cost.toLocaleString()} credits</b> <span>($${(cost / 100).toFixed(2)})</span>` : priceHint();
   const bd = $("breakdown");
   bd.hidden = !cost;
   if (cost) {
@@ -454,9 +465,9 @@ async function upload(file) {
 let busy = false;
 async function generate() {
   if (!HAS_STUDIO || !state.video || !photos().length || busy || !consentOk()) return;
-  if (!state.user) { state.pendingGenerate = true; saveDraft(); return openSignin(); }
+  if (!state.user) { trackOnce("generate-click/signed-out"); state.pendingGenerate = true; saveDraft(); return openSignin(); }
   let cost = estimate();
-  if (state.credits < cost) { state.pendingGenerate = true; return openBuy(`This video costs about ${cost.toLocaleString()} credits. You have ${state.credits.toLocaleString()}.`); }
+  if (state.credits < cost) { trackOnce("generate-click/needs-credits"); state.pendingGenerate = true; return openBuy(`This video costs about ${cost.toLocaleString()} credits. You have ${state.credits.toLocaleString()}.`); }
 
   if (state.started && !confirm(`You already started this exact video. Make it again for ${cost.toLocaleString()} credits?`)) return;
 
@@ -648,6 +659,7 @@ function publishBox(j) {
     try {
       const r = await callFn("jobs", { job_id: j.id, action: "publish", publish: cb.checked });
       j.published_at = r.published_at || null; cb.checked = !!j.published_at;
+      track(cb.checked ? "publish" : "unpublish");
       toast(cb.checked ? "Published! It's on the home page now." : "Removed from the feed.");
     } catch (e) { cb.checked = !!j.published_at; toast(e.message || "Couldn't save that.", 5000); }
     finally { cb.disabled = false; }
@@ -749,15 +761,18 @@ function packList() {
 function track(name) {
   try { if (!DEMO && !MOCK) window.goatcounter?.count?.({ path: name, title: name, event: true }); } catch {}
 }
+// Steps that can repeat on one page (adding photos, reopening a dialog) count once per page view.
+const tracked = new Set();
+function trackOnce(name) { if (!tracked.has(name)) { tracked.add(name); track(name); } }
 function openBuy(reason) {
-  track("buy-open");
+  track("buy-open"); state.paidNow = false;
   if (estimate() - state.credits > 0) state.pack = "exact";
   else if (state.pack === "exact") state.pack = C.PACKS[0].id;
   $("buy-reason").textContent = reason || "One-time payment. No subscription.";
   $("buy-err").textContent = "";
   renderPacks(); $("buy-modal").showModal(); renderPayPal();
 }
-on("buy-modal", "close", () => { state.pendingGenerate = false; });
+on("buy-modal", "close", () => { if (!state.paidNow) track("buy-close-unpaid"); state.paidNow = false; state.pendingGenerate = false; });
 function renderPacks() {
   const box = $("packs"); box.innerHTML = "";
   for (const p of packList()) {
@@ -765,14 +780,14 @@ function renderPacks() {
     b.className = "pack" + (p.id === state.pack ? " active" : "");
     b.innerHTML = `<span><span class="p-name">${p.label}</span>${p.tag ? `<span class="tag">${p.tag}</span>` : ""}
       <div class="p-cred">${p.base ? `<s>${p.base.toLocaleString()}</s> ` : ""}${p.credits.toLocaleString()} credits${p.bonus ? ` <b class="p-bonus">+${p.bonus}%</b>` : ""}</div></span><span class="p-price">$${p.usd}</span>`;
-    b.onclick = () => { state.pack = p.id; renderPacks(); renderPayPal(); };
+    b.onclick = () => { state.pack = p.id; track(`pack-select/${p.id}`); renderPacks(); renderPayPal(); };
     box.appendChild(b);
   }
 }
 async function onPaid(creditsAdded) {
   await loadCredits();
   const resume = state.pendingGenerate;
-  $("buy-modal").close();
+  state.paidNow = true; $("buy-modal").close();
   toast(`+${creditsAdded.toLocaleString()} credits added. Thank you!`);
   refresh();
   if (resume) generate();
@@ -799,14 +814,14 @@ async function renderPayPal() {
     await loadPayPal();
     await window.paypal.Buttons({
       style: { layout: "vertical", shape: "rect", label: "pay" },
-      createOrder: async () => (await callFn("paypal", { action: "create", pack_id: pack.id, credits: pack.credits })).order_id,
+      createOrder: async () => { track(`paypal-start/${pack.id}`); return (await callFn("paypal", { action: "create", pack_id: pack.id, credits: pack.credits })).order_id; },
       onApprove: async ({ orderID }) => {
         const r = await callFn("paypal", { action: "capture", order_id: orderID });
         if (r?.error) { $("buy-err").textContent = r.error; return; } // pending: credits arrive later
         track(`purchase/${pack.id}`); // only after the server captured the payment
         onPaid(r.credits_added);
       },
-      onError: (err) => { $("buy-err").textContent = err?.message || "Payment failed. You were not charged."; },
+      onError: (err) => { track("paypal-error"); $("buy-err").textContent = err?.message || "Payment failed. You were not charged."; },
     }).render(box);
   } catch (e) { $("buy-err").textContent = e.message; }
 }

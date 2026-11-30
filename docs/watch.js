@@ -19,6 +19,7 @@
     const cta = $("watch-cta");
     cta.href = name ? `/trends/${slug}/` : "/";
     cta.textContent = name ? `Make your own ${name} video →` : "Make your own AI video →";
+    cta.addEventListener("click", () => { try { window.goatcounter?.count?.({ path: "watch-cta", title: "watch-cta", event: true }); } catch {} });
     $("watch-loading").hidden = true; $("watch-found").hidden = false;
   } catch { fail(); }
 })();

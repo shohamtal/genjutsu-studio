@@ -363,3 +363,7 @@ textarea[readonly] { color: var(--muted); cursor: default; }
 .report-kinds { border: 0; padding: 0; margin: 0 0 4px; display: grid; gap: 6px; }
 .report-kinds label { display: flex; gap: 8px; align-items: center; }
 .recreate-note { background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }
+/* Home hero: one clear way in, with the starting price before any upload. */
+.hero-cta { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 18px 0 0; }
+.hero-cta .btn.big { width: auto; margin-top: 0; padding: 14px 28px; }
+.hero-cta .muted { font-size: 14px; }
