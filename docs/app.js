@@ -563,7 +563,9 @@ const jobEls = new Map();
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const ownCopy = (j) => (feedUrl(j.feed_video) ? j.feed_video : null);
 const expired = (j) => !DEMO && !ownCopy(j) && age(j) >= KEEP_MS;
-const jobKey = (j) => `${j.status}|${j.output_url || ""}|${j.feed_video || ""}|${j.error || ""}|${!TERMINAL.has(j.status) && age(j) >= GIVE_UP_MS}|${expired(j)}`;
+// Share links play our own copy when the video is published, else the provider's file (gone after 7 days).
+const canShare = (j) => !!ownCopy(j) || age(j) < KEEP_MS;
+const jobKey = (j) => `${j.status}|${j.output_url || ""}|${j.feed_video || ""}|${j.error || ""}|${!TERMINAL.has(j.status) && age(j) >= GIVE_UP_MS}|${expired(j)}|${age(j) >= KEEP_MS}`;
 function jobCard(j) {
   const el = document.createElement("div"); el.className = "job";
   const when = new Date(j.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -583,9 +585,9 @@ function jobCard(j) {
     el.querySelector("video").src = src;
     const a = el.querySelector("a"); a.href = src;
     a.onclick = (e) => { e.preventDefault(); download(src, `genjutsu-${j.trend || "video"}-${j.id.slice(0, 8)}.mp4`, a); };
-    // Share links play the provider's file, so they stop working after 7 days even for published videos.
     const sb7 = el.querySelector(".share-btn");
-    if (age(j) >= KEEP_MS) sb7.remove(); else sb7.onclick = (e) => shareJob(j, e.currentTarget);
+    if (!canShare(j)) sb7.remove();
+    else sb7.onclick = (e) => { if (canShare(j)) shareJob(j, e.currentTarget); else renderJobs(); }; // it may have just turned 7 days old
     if (!DEMO) { const g = publishBox(j); el.appendChild(ratingBox(j, g)); if (g) el.appendChild(g); }
   } else if (!TERMINAL.has(j.status)) {
     const late = age(j) >= GIVE_UP_MS;
@@ -655,14 +657,20 @@ function publishBox(j) {
   l.innerHTML = `<input type="checkbox"> <span><b>Publish to the main feed.</b> Anyone can see this video, its prompt, my source video and my photos, and recreate it with them. I own them or have permission from everyone in them.</span>`;
   const cb = l.querySelector("input"); cb.checked = !!j.published_at;
   cb.onchange = async () => {
+    // Unpublishing deletes our copy; past 7 days the provider's file is gone too, so the video expires at once.
+    if (!cb.checked && age(j) >= KEEP_MS && !confirm("Remove this video from the feed? It was made more than 7 days ago, so it will be deleted for good: you won't be able to play, download or share it any more. Download it first if you want to keep it.")) {
+      cb.checked = true; return;
+    }
     cb.disabled = true;
     try {
       const r = await callFn("jobs", { job_id: j.id, action: "publish", publish: cb.checked });
       j.published_at = r.published_at || null; cb.checked = !!j.published_at;
+      // Keep our copy's URL in step: unpublish deletes it; publish returns the new one (older servers don't).
+      j.feed_video = j.published_at ? (feedUrl(r.feed_video) ? r.feed_video : j.feed_video) : null;
       track(cb.checked ? "publish" : "unpublish");
       toast(cb.checked ? "Published! It's on the home page now." : "Removed from the feed.");
     } catch (e) { cb.checked = !!j.published_at; toast(e.message || "Couldn't save that.", 5000); }
-    finally { cb.disabled = false; }
+    finally { cb.disabled = false; renderJobs(); } // rebuilds the card if Share / Expired / the video source changed
   };
   return l;
 }
@@ -708,6 +716,9 @@ async function deleteJob(j, btn) {
     state.jobs = state.jobs.filter((x) => x.id !== j.id); renderJobs();
   } catch (e) { btn.disabled = false; toast(e.message || "Couldn't delete it.", 5000); }
 }
+// Polling stops once every job is finished, so re-check the cards each minute: a page left open must still hide
+// Share / show "Expired" when a video passes 7 days. Only cards whose jobKey changed are rebuilt.
+setInterval(() => renderJobs(), 60 * 1000);
 function renderJobs() {
   const box = $("jobs");
   if (!box) return; // only the My videos page lists videos
