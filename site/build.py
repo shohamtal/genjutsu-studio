@@ -62,6 +62,7 @@ CREDITS_PER_SEC_DEFAULT = 47.7  # 480p; keep in sync with docs/config.js
 FEE_CREDITS = 100
 RATES = {"480p": 47.7, "720p": 102.15, "1080p": 244.8}  # credits/sec, keep in sync with docs/config.js
 LIGHT_RATES = {"480p": 15, "720p": 30, "1080p": 60}  # Budget mode (Genjutsu Light), output + source billed; keep in sync
+START_PRICE = (10 * LIGHT_RATES["480p"] + FEE_CREDITS) / 100  # "From $X": a 10 s Budget video at 480p (same as priceHint() in app.js)
 # Changes whenever app.js / styles.css / config.js change, so browsers never run a stale copy.
 # Every file loaded with ?v=ASSET_VER must be in this list: Cloudflare tells browsers to keep ?v= files for a year.
 ASSET_VER = __import__("hashlib").sha1(b"".join((DOCS / f).read_bytes() for f in ("app.js", "styles.css", "config.js", "watch.js", "feed.js", "goatcounter.js", "vendor-supabase.js"))).hexdigest()[:10]
@@ -152,7 +153,6 @@ def head(*, path, title, description, og_title=None, og_type="website", image, e
 {extra_ld}
 </head>
 <body>
-  <div class="banner notice" role="status">💜 Dear customers: we're working with our service providers to bring you better prices over the next few days. Stay tuned, more discounts are coming!</div>
   <div id="demo-banner" class="banner" hidden>Demo mode: the backend isn't connected yet, so payments and generation are simulated.</div>
 """
 
@@ -249,7 +249,7 @@ RES_ROW = """      <div class="row">
           <button data-res="720p">720p</button>
           <button data-res="1080p">1080p</button>
         </div>
-        <div class="cost" id="cost">Add a video to see the price</div>
+        <div class="cost" id="cost">Loading price…</div>
       </div>
 
       <div class="breakdown" id="breakdown" hidden></div>
@@ -555,7 +555,7 @@ STUDIO_CUSTOM = """    <section class="card studio" id="studio">
         </div>
         <p class="c-note" id="model-note">Budget · fast and cheap · videos up to 15 seconds.</p>
       </div>
-""" + RES_ROW + STARTED_NOTE + """    </section>
+""" + RES_ROW.replace("Loading price…", 'From <b>$START_PRICE</b> <span>(10 s, Budget, 480p). Add a video for the exact price.</span>'.replace("$START_PRICE", f"${START_PRICE:.2f}")) + STARTED_NOTE + """    </section>
 """
 
 
@@ -630,7 +630,7 @@ def card_img(t):
     for old in src.parent.glob("card-*.jpg"):
         if old != out:
             old.unlink()
-    return str(out.relative_to(DOCS.resolve()))
+    return out.relative_to(DOCS.resolve()).as_posix()
 
 
 def video_aspect(t):
@@ -819,7 +819,12 @@ item_list = {
 }
 site_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Genjutsu Trends", "alternateName": "Genjutsu Studio", "url": BASE}  # old name until ~2027-01 (genjutsu-seo#7)
 org_ld = {"@context": "https://schema.org", "@type": "Organization", "name": "Genjutsu Trends", "alternateName": "Genjutsu Studio", "url": BASE,
-          "logo": f"{BASE}icon-512.png", "email": "support@genjutsu-trends.com"}
+          "logo": f"{BASE}icon-512.png", "email": "support@genjutsu-trends.com",
+          "description": "Independent pay-per-video web app for Higgsfield's Genjutsu AI video model: upload a clip and photos, "
+                         "and it puts you in the video. No subscription.",
+          # "Genjutsu" is also a Naruto term and the name of other AI sites; say which one we are.
+          "disambiguatingDescription": "An AI video web app at genjutsu-trends.com, not affiliated with Higgsfield AI, "
+                                       "unrelated to the Naruto technique or to other sites named Genjutsu AI."}
 home = head(path="", title="Genjutsu AI Video Trends: Put Your Faces in Viral Scenes (No Subscription)",
             description="Make the viral AI video trends with Higgsfield Genjutsu: White Chicks \"A Thousand Miles\" and more. The scene is preloaded, add your photos and generate. No subscription.",
             og_title="Genjutsu AI Video Trends: Your Faces in Viral Scenes", image=f"{BASE}og.jpg",
@@ -831,6 +836,8 @@ home += f"""
       <h1>Viral AI video trends, with your faces</h1>
       <p class="lead">Pick a trending scene, add photos of you and your friends, and get the video in minutes.
         Made with <a href="genjutsu/">Higgsfield Genjutsu</a>. No subscription, pay per video.</p>
+      <p class="hero-cta"><a class="btn primary big" href="custom/">Make your own video →</a>
+        <span class="muted">From ${START_PRICE:.2f} per video · failed renders refunded</span></p>
     </section>
 
 {FEED}
