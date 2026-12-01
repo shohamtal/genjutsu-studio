@@ -2,6 +2,7 @@
 // https://genjutsu-trends.com/watch/<trend>/?v=<token> (or /watch/?v=… for custom videos).
 // GET ?v=<token> (public) -> {video_url, trend}: what /watch/ needs to show one shared video.
 import { admin, getUser, json, serve } from "../_shared/common.ts";
+import { feedPath } from "../_shared/feed.ts";
 
 const SITE = "https://genjutsu-trends.com/";
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -15,10 +16,16 @@ serve(async (req) => {
   if (req.method === "GET") {
     const v = new URL(req.url).searchParams.get("v") ?? "";
     if (!TOKEN_RE.test(v)) return json({ error: "not found" }, 404);
-    const { data: j } = await admin.from("jobs").select("output_url, trend, status")
+    const { data: j } = await admin.from("jobs").select("id, output_url, feed_video, published_at, removed_at, trend, status")
       .eq("share_token", v).eq("status", "completed").is("hidden_at", null).maybeSingle();
-    if (!j?.output_url || !/^https:\/\//.test(j.output_url)) return json({ error: "not found" }, 404);
-    return json({ video_url: j.output_url, trend: /^[a-z0-9-]{1,40}$/.test(j.trend) ? j.trend : "custom" });
+    // A video removed after a report stays off every public link, including the provider's file.
+    if (j?.removed_at) return json({ error: "not found" }, 404);
+    // A live published video has our own copy (feed/<job id>/out.mp4), which outlives the provider's 7-day file.
+    // Otherwise (never published, unpublished) the link falls back to the provider's file.
+    const own = j?.published_at && j.feed_video && feedPath(j.feed_video) === `${j.id}/out.mp4`;
+    const video = own ? j!.feed_video : j?.output_url;
+    if (!video || !/^https:\/\//.test(video)) return json({ error: "not found" }, 404);
+    return json({ video_url: video, trend: /^[a-z0-9-]{1,40}$/.test(j!.trend) ? j!.trend : "custom" });
   }
 
   const user = await getUser(req);

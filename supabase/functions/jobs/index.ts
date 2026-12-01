@@ -77,7 +77,7 @@ serve(async (req) => {
           return json({ error: "The video you recreated left the feed, so this one can't be published." }, 403);
         }
       }
-      return json({ ok: true, published_at: at });
+      return json({ ok: true, published_at: at, feed_video: feed.video });
     } catch (e) {
       if (e instanceof FeedError) return json({ error: e.message }, 400);
       console.error("publish failed", job.id, e);
