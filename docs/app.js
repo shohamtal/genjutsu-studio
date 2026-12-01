@@ -652,7 +652,7 @@ function publishBox(j) {
   if (!j.video_url || /\/object\/public\/presets\//.test(j.video_url)) return null; // trend scenes aren't the user's to publish
   // A Recreate that still uses the original post's photos can't be published (the photos belong to that post).
   if ((j.image_urls || []).some((u) => feedUrl(u))) { l.innerHTML = `<span>To publish a recreated video to the feed, make it with your own photos.</span>`; return l; }
-  l.innerHTML = `<input type="checkbox"> <span><b>Publish to the main feed.</b> Anyone can see this video, its prompt, my source video and my photos, and recreate it with them. I own them or have permission from everyone in them.</span>`;
+  l.innerHTML = `<input type="checkbox"> <span><b>Publish to the main feed.</b> Anyone can see this video, its prompt, my source video and photos, and use them to make their own videos. I own or have permission for all of it (including any music), everyone in it agreed to this (a parent or guardian for anyone under 18), and I'm responsible for what I publish (<a href="/terms/#publishing" target="_blank" rel="noopener">Terms</a>).</span>`;
   const cb = l.querySelector("input"); cb.checked = !!j.published_at;
   cb.onchange = async () => {
     cb.disabled = true;
