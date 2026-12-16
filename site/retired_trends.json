@@ -1,0 +1,102 @@
+{
+  "bad-times": {
+    "to": "studio-solo-dance",
+    "name": "Studio solo dance"
+  },
+  "bad-times-duo": {
+    "to": "couple-studio-dance",
+    "name": "Couple studio dance"
+  },
+  "bad-times-pet": {
+    "to": "studio-dance-pet",
+    "name": "Pet studio dance"
+  },
+  "bad-times-baby": {
+    "to": "studio-dance-baby",
+    "name": "Toddler studio dance"
+  },
+  "cheba-man": {
+    "to": "red-curtain-stage",
+    "name": "Red curtain dance"
+  },
+  "cheba-man-lights": {
+    "to": "string-lights-party",
+    "name": "String lights party"
+  },
+  "turn-the-lights-off": {
+    "to": "neon-club-dance",
+    "name": "Neon club dance"
+  },
+  "bulin-47": {
+    "to": "street-freestyle",
+    "name": "Street freestyle"
+  },
+  "jawn-dance": {
+    "to": "headphones-hip-hop",
+    "name": "Headphones hip-hop"
+  },
+  "jawn-baby": {
+    "to": "hip-hop-baby",
+    "name": "Hip-hop toddler"
+  },
+  "nicole-kidman-dance": {
+    "to": "ballerina-spin",
+    "name": "Ballerina spin"
+  },
+  "i-feel-like-nicole": {
+    "to": "duo-hip-hop",
+    "name": "Duo hip-hop"
+  },
+  "white-chicks": {
+    "to": "car-singalong",
+    "name": "Car singalong"
+  },
+  "yeahh-yeahh": {
+    "to": "car-seat-dance",
+    "name": "Car seat dance"
+  },
+  "hotel-lobby": {
+    "to": "park-duo-dance",
+    "name": "Park duo dance"
+  },
+  "alors-on-danse": {
+    "to": "piano-and-dance",
+    "name": "Piano and dance"
+  },
+  "raindance": {
+    "to": "pier-dance",
+    "name": "Pier dance"
+  },
+  "storm": {
+    "to": "suit-squad",
+    "name": "Suit squad"
+  },
+  "gas-station-dance": {
+    "to": "rooftop-squad",
+    "name": "Rooftop squad"
+  },
+  "industry-baby": {
+    "to": "squad-choreo",
+    "name": "Squad choreo"
+  },
+  "suit-slam-dunk": {
+    "to": "street-dunk",
+    "name": "Street dunk"
+  },
+  "millionaire-lambo": {
+    "to": "vip-arrival",
+    "name": "VIP arrival"
+  },
+  "car-jump": {
+    "to": "",
+    "name": "Car jump"
+  },
+  "car-jump-your-car": {
+    "to": "",
+    "name": "Car jump (your car)"
+  },
+  "ozil-ai-goal": {
+    "to": "",
+    "name": "Football goal"
+  }
+}

@@ -27,6 +27,15 @@ TREND_ALIASES = {"hotel-lobby-v2": "hotel-lobby", "desert-truck-jump": "car-jump
 REMOVED_NAMES = {"thriller": "Thriller zombie dance", "thriller-red-jacket": "Thriller red jacket dance",
                  "smooth-criminal": "Smooth Criminal dance", "shrek-raindance": "Shrek Raindance scene",
                  "the-boys-baseball": "The Boys baseball", "apt": "APT. music video"}
+# Trends whose source clip had no license (2026-12-16): replaced by Pexels clips under new slugs ("to"), or removed
+# ("to": ""). The old URL redirects to the new page (or home); old videos keep their old name.
+RETIRED = json.loads((SITE / "retired_trends.json").read_text(encoding="utf-8"))
+assert all(re.fullmatch(r"[a-z0-9-]+", k) and re.fullmatch(r"[a-z0-9-]*", v["to"]) for k, v in RETIRED.items()), "bad slug in retired_trends.json"
+REMOVED_NAMES.update({old: r["name"] for old, r in RETIRED.items()})
+# Older aliases pointed at slugs that are now retired: follow them to where those went.
+REMOVED_NAMES.update({old: RETIRED[new]["name"] for old, new in TREND_ALIASES.items() if new in RETIRED and not RETIRED[new]["to"]})
+TREND_ALIASES = {old: RETIRED.get(new, {}).get("to", new) for old, new in TREND_ALIASES.items()}
+TREND_ALIASES = {old: new for old, new in TREND_ALIASES.items() if new}
 
 
 def trend_names():
@@ -41,7 +50,7 @@ def trend_names():
 # can't bury the rest) + 40% newness (halves every 10 days after `published`). New-and-selling on top,
 # old-and-unbought at the bottom.
 _POP = json.loads((SITE / "popularity.json").read_text()) if (SITE / "popularity.json").exists() else {}
-for _old, _new in TREND_ALIASES.items():
+for _old, _new in {**TREND_ALIASES, **{o: r["to"] for o, r in RETIRED.items() if r["to"]}}.items():
     _POP[_new] = _POP.get(_new, 0) + _POP.pop(_old, 0)
 _POP_MAX = max([1] + list(_POP.values()))
 
@@ -65,7 +74,7 @@ LIGHT_RATES = {"480p": 15, "720p": 30, "1080p": 60}  # Budget mode (Genjutsu Lig
 START_PRICE = (10 * LIGHT_RATES["480p"] + FEE_CREDITS) / 100  # "From $X": a 10 s Budget video at 480p (same as priceHint() in app.js)
 # Changes whenever app.js / styles.css / config.js change, so browsers never run a stale copy.
 # Every file loaded with ?v=ASSET_VER must be in this list: Cloudflare tells browsers to keep ?v= files for a year.
-ASSET_VER = __import__("hashlib").sha1(b"".join((DOCS / f).read_bytes() for f in ("app.js", "styles.css", "config.js", "watch.js", "feed.js", "goatcounter.js", "vendor-supabase.js"))).hexdigest()[:10]
+ASSET_VER = __import__("hashlib").sha1(b"".join((DOCS / f).read_bytes().replace(b"\r\n", b"\n") for f in ("app.js", "styles.css", "config.js", "watch.js", "feed.js", "goatcounter.js", "vendor-supabase.js"))).hexdigest()[:10]
 
 esc = html.escape
 
@@ -826,7 +835,7 @@ org_ld = {"@context": "https://schema.org", "@type": "Organization", "name": "Ge
           "disambiguatingDescription": "An AI video web app at genjutsu-trends.com, not affiliated with Higgsfield AI, "
                                        "unrelated to the Naruto technique or to other sites named Genjutsu AI."}
 home = head(path="", title="Genjutsu AI Video Trends: Put Your Faces in Viral Scenes (No Subscription)",
-            description="Make the viral AI video trends with Higgsfield Genjutsu: White Chicks \"A Thousand Miles\" and more. The scene is preloaded, add your photos and generate. No subscription.",
+            description="Make viral AI video trends with Higgsfield Genjutsu: car singalongs, dance battles, squad routines and more. The scene is preloaded, add your photos and generate. No subscription.",
             og_title="Genjutsu AI Video Trends: Your Faces in Viral Scenes", image=f"{BASE}og.jpg",
             extra_ld=ld(site_ld, org_ld, item_list, faq_ld(home_faq)))
 home += header("", active="trends")
@@ -1094,9 +1103,15 @@ unsub += footer("../", app=False)
 write("unsubscribe/index.html", unsub)
 
 # ---------------- old URLs → new pages ----------------
-REDIRECTS = {"white-chicks-ai-trend/": "trends/white-chicks/", "trends/mafia-daughter/": "trends/storm/",
-             "trends/hotel-lobby-v2/": "trends/hotel-lobby/", "trends/desert-truck-jump/": "trends/car-jump/",
-             "trends/pitch-invader/": "trends/ozil-ai-goal/", **{f"trends/{s}/": "" for s in REMOVED_NAMES}}
+def _moved(slug):
+    """Where an old trend slug lives now: its replacement's page, or the home page if it was removed."""
+    to = RETIRED[slug]["to"] if slug in RETIRED else slug
+    return f"trends/{to}/" if to else ""
+
+
+REDIRECTS = {"white-chicks-ai-trend/": _moved("white-chicks"), "trends/mafia-daughter/": _moved("storm"),
+             "trends/hotel-lobby-v2/": _moved("hotel-lobby"), "trends/desert-truck-jump/": _moved("car-jump"),
+             "trends/pitch-invader/": _moved("ozil-ai-goal"), **{f"trends/{s}/": _moved(s) for s in REMOVED_NAMES}}
 for old, new in REDIRECTS.items():
     write(f"{old}index.html", f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><title>Moved</title>
