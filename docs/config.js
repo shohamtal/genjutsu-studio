@@ -24,4 +24,6 @@ window.GENJUTSU_CONFIG = {
   // Sign-in by 6-digit code (needs custom SMTP + {{ .Token }} in the email templates, both set
   // 2026-10-21 via Resend): keeps the visitor on the same page (no new tab from the mail app).
   EMAIL_CODE: true,
+  // true = hide the PayPal buttons and show a site-wide notice (use while checkout is down).
+  PAYMENTS_PAUSED: true,
 };

@@ -26,6 +26,7 @@ const sb = DEMO ? null : createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 const TERMINAL = new Set(["completed", "failed", "nsfw", "canceled", "submit_unknown"]);
 const $ = (id) => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+if (C.PAYMENTS_PAUSED && !DEMO && $("pay-paused")) $("pay-paused").hidden = false;
 
 const state = {
   mode: T?.mode || "motion-transfer", res: T?.resolution || "480p",
@@ -803,6 +804,10 @@ function loadPayPal() {
 }
 async function renderPayPal() {
   const box = $("paypal-buttons"); box.innerHTML = "";
+  if (C.PAYMENTS_PAUSED && !DEMO) {
+    $("buy-err").textContent = "Buying credits is temporarily unavailable while we fix a technical issue. Please check back soon.";
+    return;
+  }
   const pack = packList().find((p) => p.id === state.pack) || packList()[0];
   if (DEMO || !C.PAYPAL_CLIENT_ID) {
     const b = document.createElement("button"); b.className = "btn primary wide";
