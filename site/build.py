@@ -153,6 +153,7 @@ def head(*, path, title, description, og_title=None, og_type="website", image, e
 {extra_ld}
 </head>
 <body>
+  <div id="pay-paused" class="banner notice" role="status" hidden>⚠️ Buying credits is temporarily unavailable while we fix a technical issue. Credits you already have still work. Sorry for the inconvenience!</div>
   <div id="demo-banner" class="banner" hidden>Demo mode: the backend isn't connected yet, so payments and generation are simulated.</div>
 """
 
